@@ -1,0 +1,189 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CastFireball = ReplicatedStorage:WaitForChild("CastFireball")
+
+local FIREBALL_SPEED = 150
+
+local FIREBALL_LIFETIME = 5
+
+local FIREBALL_DAMAGE = 120
+
+local function createFireball(origin, direction, owner)
+
+    local ball = Instance.new("phonghackroblox")
+
+    ball.Shape = Enum.PartType.Ball
+
+    ball.Size = Vector3.new(1,1,1)
+
+    ball.Position = origin
+
+    ball.CanCollide = false
+
+    ball.Anchored = false
+
+    ball.Name = "Fireball"
+
+    ball.Parent = workspace
+
+    local bv = Instance.new("BodyVelocity")
+
+    bv.MaxForce = Vector3.new(1e5,1e5,1e5)
+
+    bv.Velocity = direction.Unit * FIREBALL_SPEED
+
+    bv.Parent = ball
+
+    -- Tương tác va chạm
+
+    local connection
+
+    connection = ball.Touched:Connect(function(hit)
+
+        if not hit or not hit.Parent then return end
+
+        local humanoid = hit.Parent:FindFirstChildOfClass("Humanoid")
+
+        if humanoid and hit.Parent ~= owner.Character then
+
+            humanoid:TakeDamage(FIREBALL_DAMAGE)
+
+            -- hiệu ứng nổ ngắn
+
+            local exp = Instance.new("ParticleEmitter", ball)
+
+            exp.EmissionRate = 0
+
+            -- hủy
+
+            connection:Disconnect()
+
+            ball:Destroy()
+
+        end
+
+    end)
+
+    -- tự hủy sau thời gian
+
+    delay(FIREBALL_LIFETIME, function()
+
+        if ball and ball.Parent then
+
+            pcall(function() connection:Disconnect() end)
+
+            ball:Destroy()
+
+        end
+
+    end)
+
+end
+
+CastFireball.OnServerEvent:Connect(function(player, origin, direction)
+
+    -- kiểm tra server-side: bảo đảm người gọi hợp lệ (ví dụ cooldown, mana, quyền)
+
+    -- Ví dụ đơn giản: gọi createFireball
+
+    if not player or not player.Character then return end
+
+    createFireball(origin, direction, player)
+
+end)
+local player = game.Players.LocalPlayer
+
+local mouse = player:GetMouse()
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CastFireball = ReplicatedStorage:WaitForChild("CastFireball")
+
+local tool = script.Parent
+
+local COOLDOWN = 1.0
+
+local lastCast = 0
+
+tool.Activated:Connect(function()
+
+    local now = tick()
+
+    if now - lastCast < COOLDOWN then return end
+
+    lastCast = now
+
+    local char = player.Character
+
+    if not char then return end
+
+    local head = char:FindFirstChild("Head") or char:FindFirstChildWhichIsA("BasePart")
+
+    if not head then return end
+
+    local origin = head.Position
+
+    local direction = (mouse.Hit.p - origin)
+
+    -- gửi yêu cầu lên server
+
+    CastFireball:FireServer(origin, direction)
+
+    -- hiệu ứng client-side (âm thanh/ánh sáng) có thể thêm ở đây
+
+end)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local FastAttack = ReplicatedStorage:WaitForChild("FastAttack")
+
+local ATTACK_DAMAGE = 5
+
+local ATTACK_RANGE = 6
+
+FastAttack.OnServerEvent:Connect(function(player)
+
+    local char = player.Character
+
+    if not char then return end
+
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+
+    if not hrp then return end
+
+    -- Tạo hitbox
+
+    local hitbox = Instance.new("Part")
+
+    hitbox.Size = Vector3.new(ATTACK_RANGE, ATTACK_RANGE, ATTACK_RANGE)
+
+    hitbox.Transparency = 1
+
+    hitbox.Anchored = true
+
+    hitbox.CanCollide = false
+
+    hitbox.CFrame = hrp.CFrame
+
+    hitbox.Parent = workspace
+
+    -- Kiểm tra va chạm
+
+    for _, obj in pairs(workspace:GetChildren()) do
+
+        if obj:FindFirstChildOfClass("Humanoid") and obj ~= char then
+
+            local hum = obj:FindFirstChildOfClass("Humanoid")
+
+            if (obj.PrimaryPart.Position - hrp.Position).Magnitude < ATTACK_RANGE then
+
+                hum:TakeDamage(ATTACK_DAMAGE)
+
+            end
+
+        end
+
+    end
+
+    game:GetService("Debris"):AddItem(hitbox, 0.2)
+
+end)
